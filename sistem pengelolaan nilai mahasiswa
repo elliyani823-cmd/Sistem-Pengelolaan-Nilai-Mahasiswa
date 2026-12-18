@@ -1,0 +1,284 @@
+import json
+import os
+
+FILE_DATA = "data_mahasiswa.json"
+
+def muat_data():
+    if not os.path.exists(FILE_DATA):
+        return []
+
+    try:
+        with open(FILE_DATA, "r", encoding="utf-8") as file:
+            data = json.load(file)
+            return data if isinstance(data, list) else []
+    except (json.JSONDecodeError, OSError):
+        print("Peringatan: file data tidak dapat dibaca. Data dimulai dari kosong.")
+        return []
+
+
+def simpan_data(data):
+    """Menyimpan data mahasiswa ke file JSON."""
+    try:
+        with open(FILE_DATA, "w", encoding="utf-8") as file:
+            json.dump(data, file, indent=4, ensure_ascii=False)
+    except OSError:
+        print("Gagal menyimpan data. Periksa izin folder.")
+
+def input_teks(pesan):
+    while True:
+        teks = input(pesan).strip()
+        if teks:
+            return teks
+        print("Input tidak boleh kosong.")
+
+def input_nilai(pesan):
+    while True:
+        try:
+            nilai = float(input(pesan))
+            if 0 <= nilai <= 100:
+                return nilai
+            print("Nilai harus berada di antara 0 sampai 100.")
+        except ValueError:
+            print("Masukkan angka yang benar.")
+
+def hitung_nilai_akhir(tugas, uts, uas):
+    """Bobot: tugas 30%, UTS 30%, UAS 40%."""
+    return (tugas * 0.30) + (uts * 0.30) + (uas * 0.40)
+
+def tentukan_grade(nilai):
+    if nilai >= 85:
+        return "A"
+    elif nilai >= 75:
+        return "B"
+    elif nilai >= 65:
+        return "C"
+    elif nilai >= 50:
+        return "D"
+    return "E"
+
+def cari_indeks_nim(data, nim):
+    for indeks, mahasiswa in enumerate(data):
+        if mahasiswa["nim"].lower() == nim.lower():
+            return indeks
+    return -1
+
+def tambah_mahasiswa(data):
+    print("\n--- TAMBAH DATA MAHASISWA ---")
+    nim = input_teks("Masukkan NIM       : ")
+
+    if cari_indeks_nim(data, nim) != -1:
+        print("NIM sudah terdaftar.")
+        return
+
+    nama = input_teks("Masukkan nama      : ")
+    kelas = input_teks("Masukkan kelas     : ")
+    tugas = input_nilai("Nilai tugas (0-100): ")
+    uts = input_nilai("Nilai UTS (0-100)  : ")
+    uas = input_nilai("Nilai UAS (0-100)  : ")
+
+    akhir = hitung_nilai_akhir(tugas, uts, uas)
+
+    mahasiswa = {
+        "nim": nim,
+        "nama": nama,
+        "kelas": kelas,
+        "tugas": tugas,
+        "uts": uts,
+        "uas": uas,
+        "nilai_akhir": round(akhir, 2),
+        "grade": tentukan_grade(akhir)
+    }
+
+    data.append(mahasiswa)
+    simpan_data(data)
+    print("Data mahasiswa berhasil ditambahkan.")
+
+def tampilkan_mahasiswa(data):
+    print("\n--- DAFTAR NILAI MAHASISWA ---")
+    if not data:
+        print("Belum ada data mahasiswa.")
+        return
+
+    print("-" * 105)
+    print(f"{'NIM':<15} {'NAMA':<22} {'KELAS':<10} "
+          f"{'TUGAS':>8} {'UTS':>8} {'UAS':>8} {'AKHIR':>8} {'GRADE':>7}")
+    print("-" * 105)
+
+    for m in data:
+        print(f"{m['nim']:<15} {m['nama']:<22} {m['kelas']:<10} "
+              f"{m['tugas']:>8.2f} {m['uts']:>8.2f} {m['uas']:>8.2f} "
+              f"{m['nilai_akhir']:>8.2f} {m['grade']:>7}")
+
+    print("-" * 105)
+
+
+def cari_mahasiswa(data):
+    print("\n--- CARI MAHASISWA ---")
+    kata_kunci = input_teks("Masukkan NIM atau nama: ").lower()
+
+    hasil = [
+        m for m in data
+        if kata_kunci in m["nim"].lower()
+        or kata_kunci in m["nama"].lower()
+    ]
+
+    if hasil:
+        tampilkan_mahasiswa(hasil)
+    else:
+        print("Data mahasiswa tidak ditemukan.")
+
+def ubah_mahasiswa(data):
+    print("\n--- UBAH DATA MAHASISWA ---")
+    nim = input_teks("Masukkan NIM yang akan diubah: ")
+    indeks = cari_indeks_nim(data, nim)
+
+    if indeks == -1:
+        print("Mahasiswa tidak ditemukan.")
+        return
+
+    m = data[indeks]
+    print(f"Mengubah data: {m['nama']}")
+    print("Tekan Enter jika ingin mempertahankan data lama.")
+
+    nama = input(f"Nama [{m['nama']}]: ").strip()
+    kelas = input(f"Kelas [{m['kelas']}]: ").strip()
+
+    if nama:
+        m["nama"] = nama
+    if kelas:
+        m["kelas"] = kelas
+
+    try:
+        tugas_input = input(f"Nilai tugas [{m['tugas']}]: ").strip()
+        uts_input = input(f"Nilai UTS [{m['uts']}]: ").strip()
+        uas_input = input(f"Nilai UAS [{m['uas']}]: ").strip()
+
+        tugas = float(tugas_input) if tugas_input else m["tugas"]
+        uts = float(uts_input) if uts_input else m["uts"]
+        uas = float(uas_input) if uas_input else m["uas"]
+
+        if not all(0 <= n <= 100 for n in (tugas, uts, uas)):
+            print("Nilai harus 0 sampai 100. Perubahan nilai dibatalkan.")
+            return
+
+        m["tugas"], m["uts"], m["uas"] = tugas, uts, uas
+        akhir = hitung_nilai_akhir(tugas, uts, uas)
+        m["nilai_akhir"] = round(akhir, 2)
+        m["grade"] = tentukan_grade(akhir)
+
+        simpan_data(data)
+        print("Data berhasil diperbarui.")
+    except ValueError:
+        print("Input nilai tidak valid. Perubahan nilai dibatalkan.")
+
+def hapus_mahasiswa(data):
+    print("\n--- HAPUS DATA MAHASISWA ---")
+    nim = input_teks("Masukkan NIM yang akan dihapus: ")
+    indeks = cari_indeks_nim(data, nim)
+
+    if indeks == -1:
+        print("Mahasiswa tidak ditemukan.")
+        return
+
+    konfirmasi = input(
+        f"Yakin menghapus {data[indeks]['nama']}? (y/n): "
+    ).lower()
+
+    if konfirmasi == "y":
+        data.pop(indeks)
+        simpan_data(data)
+        print("Data berhasil dihapus.")
+    else:
+        print("Penghapusan dibatalkan.")
+
+def urutkan_mahasiswa(data):
+    print("\n--- URUTKAN NILAI MAHASISWA ---")
+    if not data:
+        print("Belum ada data untuk diurutkan.")
+        return
+
+    print("1. Nilai tertinggi ke terendah")
+    print("2. Nilai terendah ke tertinggi")
+    pilihan = input("Pilih urutan: ").strip()
+
+    if pilihan not in ("1", "2"):
+        print("Pilihan tidak valid.")
+        return
+
+    hasil = data.copy()
+    n = len(hasil)
+
+    for i in range(n - 1):
+        for j in range(n - i - 1):
+            kondisi = (
+                hasil[j]["nilai_akhir"] < hasil[j + 1]["nilai_akhir"]
+                if pilihan == "1"
+                else hasil[j]["nilai_akhir"] > hasil[j + 1]["nilai_akhir"]
+            )
+            if kondisi:
+                hasil[j], hasil[j + 1] = hasil[j + 1], hasil[j]
+
+    print("\nHasil pengurutan:")
+    tampilkan_mahasiswa(hasil)
+
+def tampilkan_statistik(data):
+    print("\n--- STATISTIK KELAS ---")
+    if not data:
+        print("Belum ada data mahasiswa.")
+        return
+
+    nilai = [m["nilai_akhir"] for m in data]
+    rata_rata = sum(nilai) / len(nilai)
+    tertinggi = max(data, key=lambda m: m["nilai_akhir"])
+    terendah = min(data, key=lambda m: m["nilai_akhir"])
+
+    print(f"Jumlah mahasiswa : {len(data)}")
+    print(f"Rata-rata kelas  : {rata_rata:.2f}")
+    print(f"Nilai tertinggi  : {tertinggi['nama']} ({tertinggi['nilai_akhir']})")
+    print(f"Nilai terendah   : {terendah['nama']} ({terendah['nilai_akhir']})")
+
+def tampilkan_menu():
+    print("\n" + "=" * 43)
+    print("       SISTEM PENGELOLAAN NILAI")
+    print("             MAHASISWA")
+    print("=" * 43)
+    print("1. Tambah data mahasiswa")
+    print("2. Tampilkan semua data")
+    print("3. Cari mahasiswa")
+    print("4. Ubah data mahasiswa")
+    print("5. Hapus data mahasiswa")
+    print("6. Urutkan nilai mahasiswa")
+    print("7. Statistik nilai kelas")
+    print("0. Keluar")
+    print("=" * 43)
+
+def main():
+    data = muat_data()
+
+    while True:
+        tampilkan_menu()
+        pilihan = input("Masukkan pilihan (0-7): ").strip()
+
+        if pilihan == "1":
+            tambah_mahasiswa(data)
+        elif pilihan == "2":
+            tampilkan_mahasiswa(data)
+        elif pilihan == "3":
+            cari_mahasiswa(data)
+        elif pilihan == "4":
+            ubah_mahasiswa(data)
+        elif pilihan == "5":
+            hapus_mahasiswa(data)
+        elif pilihan == "6":
+            urutkan_mahasiswa(data)
+        elif pilihan == "7":
+            tampilkan_statistik(data)
+        elif pilihan == "0":
+            simpan_data(data)
+            print("Terima kasih. Program selesai.")
+            break
+        else:
+            print("Pilihan tidak tersedia. Silakan pilih 0 sampai 7.")
+
+if __name__ == "__main__":
+    main()
